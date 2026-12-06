@@ -49,3 +49,20 @@ export function trimStepHistory(history, maximumDays = 21) {
   while (keys.length > maximumDays) delete safeHistory[keys.shift()];
   return safeHistory;
 }
+
+export function mergeStepStateOnLoad(savedState, defaults, todayKey) {
+  const savedSteps = savedState?.__steps ?? {};
+  const history = { ...(savedSteps.history ?? {}) };
+  // 保存時の日付が今日でなければ、その日の歩数を履歴に確定させる（起動時マージ。2026-09-07）
+  if (savedSteps.date && savedSteps.date !== todayKey) {
+    history[savedSteps.date] = Math.max(history[savedSteps.date] ?? 0, savedSteps.todaySteps ?? 0);
+  }
+  return {
+    ...defaults,
+    todaySteps: savedSteps.date === todayKey ? savedSteps.todaySteps ?? 0 : 0,
+    totalSteps: savedSteps.totalSteps ?? 0,
+    date: todayKey,
+    history: trimStepHistory(history),
+    sourceStatus: savedSteps.sourceStatus ?? "歩数データは未同期です"
+  };
+}

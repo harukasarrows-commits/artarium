@@ -52,7 +52,7 @@
 | ファイル | 行数 | 役割 | 主要export | 特記 |
 |---|---:|---|---|---|
 | app.js | 4,742 | 統合ハブ（下記 §4） | なし（エントリポイント） | **肥大化が最大の技術的負債**（§8） |
-| core/progress.js | 51 | 成長段階・歩数換算・履歴整理の純粋ロジック | getStage, applyStepsToProgress, trimStepHistory ほか | 2026-07-21に最初の分割として追加。`node:test` で検証 |
+| core/progress.js | 68 | 成長段階・歩数換算・履歴整理・起動時の歩数合成の純粋ロジック | getStage, applyStepsToProgress, trimStepHistory, mergeStepStateOnLoad ほか | 2026-07-21に最初の分割として追加。`node:test` で検証 |
 | storage/progress-store.js | 33 | 進行データの読込・保存・スキーマ移行 | loadProgressState, saveProgressState, migrateProgressState | 旧形式・壊れたJSON・将来版を自動テスト |
 | ui/modal-controller.js | 87 | モーダル共通のフォーカス・背景操作制御 | createModalController | Tab循環、フォーカス復帰、背景inert、スクロール停止 |
 | views/settings-view.js | 51 | 設定画面の描画とイベント結線 | renderSettingsView, bindSettingsView | 実処理をコールバック注入し、DOM表示を単体テスト |
@@ -190,7 +190,7 @@ app.js（エントリ・結線のみに縮小）
 
 | # | 課題 | 提案 |
 |---|---|---|
-| A-4 | **自動テスト不足** → **一部対応（2026-07-21）**: `core/progress.js` と `tests/progress.test.mjs` を追加し、端数繰越・ステージ境界・完成上限・21日履歴を検証。日付跨ぎ・保存移行・画面遷移は引き続き追加が必要 | 次はstorage層の分離と同時に、保存移行・日付リセットを `node:test` へ追加する |
+| A-4 | **自動テスト不足** → **一部対応（2026-07-21）**: `core/progress.js` と `tests/progress.test.mjs` を追加し、端数繰越・ステージ境界・完成上限・21日履歴を検証。**起動時の保存データ合成は対応済み（2026-12-06）**: `loadStepState`（起動時に保存済み歩数と今日の日付をMath.maxで合成する処理）を `mergeStepStateOnLoad` として `core/progress.js` へ純関数抽出し、`tests/progress.test.mjs` に5件追加（同日読込・日付跨ぎ時の前日分確定・既存履歴を下回らない合成・保存データなし時のフォールバック・21日トリム）。runtime中の日付跨ぎリセット（`resetDailyStepsIfNeeded`系）・画面遷移は引き続き追加が必要 | 次は画面遷移テストの追加（app.js分割§8.2と同時が効率的） |
 | A-5 | **localStorage 直書きの散在** → **進行データは対応（2026-07-22）**: `storage/progress-store.js` へ読込・保存・migrationを分離し、`__schemaVersion: 1` を自動付与。モデル調整設定は鉄則を守るため現状維持 | ネイティブ移行時は同じ関数境界のstorage引数をAsyncStorageアダプターへ差し替える |
 | A-6 | **fallbackPlants の二重管理**: plants.json とapp.js内配列の重複。sync-models.mjs が同期するが、手編集すると乖離しうる | 当面は「plants.json を手で編集したら必ず sync-models.mjs を通す」を運用ルール化。分割後は fetch失敗時のみ動的importする別ファイルへ |
 
