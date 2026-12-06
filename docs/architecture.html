@@ -66,7 +66,7 @@
 <thead><tr><th>ファイル</th><th>行数</th><th>役割</th><th>主要export</th><th>特記</th></tr></thead>
 <tbody>
 <tr><td>app.js</td><td>4,742</td><td>統合ハブ（下記 §4）</td><td>なし（エントリポイント）</td><td><strong>肥大化が最大の技術的負債</strong>（§8）</td></tr>
-<tr><td>core/progress.js</td><td>51</td><td>成長段階・歩数換算・履歴整理の純粋ロジック</td><td>getStage, applyStepsToProgress, trimStepHistory ほか</td><td>2026-07-21に最初の分割として追加。<code>node:test</code> で検証</td></tr>
+<tr><td>core/progress.js</td><td>68</td><td>成長段階・歩数換算・履歴整理・起動時の歩数合成の純粋ロジック</td><td>getStage, applyStepsToProgress, trimStepHistory, mergeStepStateOnLoad ほか</td><td>2026-07-21に最初の分割として追加。<code>node:test</code> で検証</td></tr>
 <tr><td>storage/progress-store.js</td><td>33</td><td>進行データの読込・保存・スキーマ移行</td><td>loadProgressState, saveProgressState, migrateProgressState</td><td>旧形式・壊れたJSON・将来版を自動テスト</td></tr>
 <tr><td>ui/modal-controller.js</td><td>87</td><td>モーダル共通のフォーカス・背景操作制御</td><td>createModalController</td><td>Tab循環、フォーカス復帰、背景inert、スクロール停止</td></tr>
 <tr><td>views/settings-view.js</td><td>51</td><td>設定画面の描画とイベント結線</td><td>renderSettingsView, bindSettingsView</td><td>実処理をコールバック注入し、DOM表示を単体テスト</td></tr>
@@ -177,7 +177,7 @@ getSceneModelSettings(stage, plantId) → シーン構築へ</code></pre>
 <div class="table-wrap"><table>
 <thead><tr><th>#</th><th>課題</th><th>提案</th></tr></thead>
 <tbody>
-<tr><td>A-4</td><td><strong>自動テスト不足</strong> → <strong>一部対応（2026-07-21）</strong>: <code>core/progress.js</code> と <code>tests/progress.test.mjs</code> を追加し、端数繰越・ステージ境界・完成上限・21日履歴を検証。日付跨ぎ・保存移行・画面遷移は引き続き追加が必要</td><td>次はstorage層の分離と同時に、保存移行・日付リセットを <code>node:test</code> へ追加する</td></tr>
+<tr><td>A-4</td><td><strong>自動テスト不足</strong> → <strong>一部対応（2026-07-21）</strong>: <code>core/progress.js</code> と <code>tests/progress.test.mjs</code> を追加し、端数繰越・ステージ境界・完成上限・21日履歴を検証。<strong>起動時の保存データ合成は対応済み（2026-12-06）</strong>: <code>loadStepState</code>（起動時に保存済み歩数と今日の日付をMath.maxで合成する処理）を <code>mergeStepStateOnLoad</code> として <code>core/progress.js</code> へ純関数抽出し、<code>tests/progress.test.mjs</code> に5件追加（同日読込・日付跨ぎ時の前日分確定・既存履歴を下回らない合成・保存データなし時のフォールバック・21日トリム）。runtime中の日付跨ぎリセット（<code>resetDailyStepsIfNeeded</code>系）・画面遷移は引き続き追加が必要</td><td>次は画面遷移テストの追加（app.js分割§8.2と同時が効率的）</td></tr>
 <tr><td>A-5</td><td><strong>localStorage 直書きの散在</strong> → <strong>進行データは対応（2026-07-22）</strong>: <code>storage/progress-store.js</code> へ読込・保存・migrationを分離し、<code>__schemaVersion: 1</code> を自動付与。モデル調整設定は鉄則を守るため現状維持</td><td>ネイティブ移行時は同じ関数境界のstorage引数をAsyncStorageアダプターへ差し替える</td></tr>
 <tr><td>A-6</td><td><strong>fallbackPlants の二重管理</strong>: plants.json とapp.js内配列の重複。sync-models.mjs が同期するが、手編集すると乖離しうる</td><td>当面は「plants.json を手で編集したら必ず sync-models.mjs を通す」を運用ルール化。分割後は fetch失敗時のみ動的importする別ファイルへ</td></tr>
 </tbody></table></div>

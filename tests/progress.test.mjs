@@ -7,6 +7,7 @@ import {
   getNextThreshold,
   getStage,
   isPlantComplete,
+  mergeStepStateOnLoad,
   trimStepHistory
 } from "../core/progress.js";
 
@@ -58,4 +59,49 @@ test("step history retains the most recent 21 date keys", () => {
   assert.equal(Object.keys(trimmed).length, 21);
   assert.equal(trimmed["2026-07-01"], undefined);
   assert.equal(trimmed["2026-07-04"], 3);
+});
+
+test("loading saved steps on the same day keeps today's count untouched", () => {
+  const saved = { __steps: { date: "2026-12-06", todaySteps: 420, totalSteps: 9000, history: { "2026-12-05": 5000 } } };
+  const merged = mergeStepStateOnLoad(saved, { motionEnabled: true, lastMagnitude: 0 }, "2026-12-06");
+  assert.equal(merged.todaySteps, 420);
+  assert.equal(merged.totalSteps, 9000);
+  assert.equal(merged.date, "2026-12-06");
+  assert.equal(merged.history["2026-12-05"], 5000);
+  assert.equal(merged.motionEnabled, true);
+});
+
+test("loading saved steps after a date change commits yesterday's total to history and resets today", () => {
+  const saved = { __steps: { date: "2026-12-05", todaySteps: 3200, totalSteps: 9000, history: {} } };
+  const merged = mergeStepStateOnLoad(saved, {}, "2026-12-06");
+  assert.equal(merged.todaySteps, 0);
+  assert.equal(merged.totalSteps, 9000);
+  assert.equal(merged.date, "2026-12-06");
+  assert.equal(merged.history["2026-12-05"], 3200);
+});
+
+test("committing a date change never lowers an already recorded history entry", () => {
+  const saved = { __steps: { date: "2026-12-05", todaySteps: 1000, totalSteps: 9000, history: { "2026-12-05": 3200 } } };
+  const merged = mergeStepStateOnLoad(saved, {}, "2026-12-06");
+  assert.equal(merged.history["2026-12-05"], 3200);
+});
+
+test("missing saved step data falls back to today's defaults", () => {
+  const merged = mergeStepStateOnLoad({}, { motionEnabled: false }, "2026-12-06");
+  assert.equal(merged.todaySteps, 0);
+  assert.equal(merged.totalSteps, 0);
+  assert.equal(merged.date, "2026-12-06");
+  assert.deepEqual(merged.history, {});
+  assert.equal(merged.sourceStatus, "歩数データは未同期です");
+  assert.equal(merged.motionEnabled, false);
+});
+
+test("loaded step history is trimmed to the most recent 21 days", () => {
+  const history = Object.fromEntries(
+    Array.from({ length: 22 }, (_, index) => [`2026-11-${String(index + 1).padStart(2, "0")}`, index])
+  );
+  const saved = { __steps: { date: "2026-12-06", todaySteps: 0, totalSteps: 0, history } };
+  const merged = mergeStepStateOnLoad(saved, {}, "2026-12-06");
+  assert.equal(Object.keys(merged.history).length, 21);
+  assert.equal(merged.history["2026-11-01"], undefined);
 });

@@ -1,8 +1,8 @@
-import { observeWaterSurfaces, rainBurst, createThreeWater, setAmbientRain } from "./water-surface.js?v=20260710-124";
-import { mountSkyBackground, setSkyWeather, getSkySunState, setSkyStepProgress, setSkySeasonOverride, setSkyHourOverride, triggerShootingStar, setSkyFlockListener, pokeSkyMoon } from "./sky-background.js?v=20260710-124";
-import { initWeatherSync, WEATHER_PRESETS } from "./weather.js?v=20260710-124";
-import { createPlantEffects, setPlantWind, setPlantRain, calmPlantEffects, shedPetalsNow } from "./plant-effects.js?v=20260710-124";
-import { setSoundEnabled, isSoundEnabled, setRainSoundLevel, setWindSoundLevel, playRipplePlop, setFlockCalls, setAmbienceQuiet } from "./ambient-sound.js?v=20260710-124";
+import { observeWaterSurfaces, rainBurst, createThreeWater, setAmbientRain } from "./water-surface.js?v=20260710-125";
+import { mountSkyBackground, setSkyWeather, getSkySunState, setSkyStepProgress, setSkySeasonOverride, setSkyHourOverride, triggerShootingStar, setSkyFlockListener, pokeSkyMoon } from "./sky-background.js?v=20260710-125";
+import { initWeatherSync, WEATHER_PRESETS } from "./weather.js?v=20260710-125";
+import { createPlantEffects, setPlantWind, setPlantRain, calmPlantEffects, shedPetalsNow } from "./plant-effects.js?v=20260710-125";
+import { setSoundEnabled, isSoundEnabled, setRainSoundLevel, setWindSoundLevel, playRipplePlop, setFlockCalls, setAmbienceQuiet } from "./ambient-sound.js?v=20260710-125";
 import {
   STAGE_THRESHOLDS,
   COMPLETION_THRESHOLD,
@@ -11,23 +11,24 @@ import {
   getStage,
   getNextThreshold,
   isPlantComplete,
-  trimStepHistory
-} from "./core/progress.js?v=20260710-124";
+  trimStepHistory,
+  mergeStepStateOnLoad
+} from "./core/progress.js?v=20260710-125";
 import {
   loadProgressState,
   saveProgressState,
   clearProgressState
-} from "./storage/progress-store.js?v=20260710-124";
-import { createNativeStepBridge } from "./core/native-step-counter.js?v=20260710-124";
-import { createHealthConnectBridge, mergeStepHistory, pickTodaySteps } from "./core/health-connect-steps.js?v=20260710-124";
-import { createModalController } from "./ui/modal-controller.js?v=20260710-124";
-import { bindSettingsView, renderSettingsView } from "./views/settings-view.js?v=20260710-124";
-import { bindCollectionView, renderCodexView, renderCollectionView, renderGalleryPanes } from "./views/collection-view.js?v=20260710-124";
+} from "./storage/progress-store.js?v=20260710-125";
+import { createNativeStepBridge } from "./core/native-step-counter.js?v=20260710-125";
+import { createHealthConnectBridge, mergeStepHistory, pickTodaySteps } from "./core/health-connect-steps.js?v=20260710-125";
+import { createModalController } from "./ui/modal-controller.js?v=20260710-125";
+import { bindSettingsView, renderSettingsView } from "./views/settings-view.js?v=20260710-125";
+import { bindCollectionView, renderCodexView, renderCollectionView, renderGalleryPanes } from "./views/collection-view.js?v=20260710-125";
 import {
   bindHomeStatusView,
   renderCompletionPlaqueView,
   renderHomeProgressView
-} from "./views/home-status-view.js?v=20260710-124";
+} from "./views/home-status-view.js?v=20260710-125";
 
 // 渡り鳥が空を渡っている間だけ、遠くの鳴き交わしを流す（目と耳の同期）
 setSkyFlockListener(setFlockCalls);
@@ -96,7 +97,7 @@ function arePlantEffectsEnabled() {
   return localStorage.getItem(PLANT_EFFECTS_STORAGE_KEY) !== "off";
 }
 const THREE_CDN_VERSION = "0.164.1";
-const ASSET_VERSION = "20260710-124";
+const ASSET_VERSION = "20260710-125";
 const DEMO_MODE = new URLSearchParams(window.location.search).get("demo") === "1";
 const modalController = createModalController(document);
 const MODEL_STAGE_COUNT = 6;
@@ -1227,22 +1228,7 @@ function loadProgress(plants, saved) {
 }
 
 function loadStepState(saved) {
-  const savedSteps = saved.__steps ?? {};
-  const today = getTodayKey();
-  const history = { ...(savedSteps.history ?? {}) };
-  // 前回保存した日が今日でなければ、その日の歩数を履歴に確定させる
-  // （日付をまたいで開き直したときに前日分が消えていた。2026-09-07）
-  if (savedSteps.date && savedSteps.date !== today) {
-    history[savedSteps.date] = Math.max(history[savedSteps.date] ?? 0, savedSteps.todaySteps ?? 0);
-  }
-  return {
-    ...state.steps,
-    todaySteps: savedSteps.date === today ? savedSteps.todaySteps ?? 0 : 0,
-    totalSteps: savedSteps.totalSteps ?? 0,
-    date: today,
-    history: trimStepHistory(history),
-    sourceStatus: savedSteps.sourceStatus ?? "歩数データは未同期です"
-  };
+  return mergeStepStateOnLoad(saved, state.steps, getTodayKey());
 }
 
 function saveProgress() {
